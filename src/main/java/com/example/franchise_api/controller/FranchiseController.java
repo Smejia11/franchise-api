@@ -2,6 +2,9 @@ package com.example.franchise_api.controller;
 
 import java.util.List;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.PositiveOrZero;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,63 +35,62 @@ public class FranchiseController {
 	}
 
 	@PostMapping
-	public ResponseEntity<Void> franchises(@RequestBody FranchiseCreateDto franchiseCreateDto) throws Exception {
+	public ResponseEntity<Void> franchises(@Valid @RequestBody FranchiseCreateDto franchiseCreateDto) {
 		this.franchiseService.save(franchiseCreateDto);
 		return ResponseEntity.status(HttpStatus.CREATED).build();
 	}
 
 	@PatchMapping("/{franchiseName}/update/name")
 	public ResponseEntity<Void> updateName(@PathVariable String franchiseName,
-			@RequestBody UpdateNameFranchise franchiseUpdateName) throws Exception {
+			@Valid @RequestBody UpdateNameFranchise franchiseUpdateName) {
 		this.franchiseService.updateName(franchiseName, franchiseUpdateName);
 		return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
 	}
 
 	@PatchMapping("/{franchiseName}/branches/{branchName}/update/name")
 	public ResponseEntity<Void> updateNameBranch(@PathVariable String franchiseName, @PathVariable String branchName,
-			@RequestBody UpdateNameBranch updateNameBranch) throws Exception {
+			@Valid @RequestBody UpdateNameBranch updateNameBranch) {
 		this.franchiseService.updateNameBranch(franchiseName, branchName, updateNameBranch);
 		return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
 	}
 
 	@PatchMapping("/{franchiseName}/branches/{branchName}/products/{productName}/update/name")
 	public ResponseEntity<Void> updateNameProduct(@PathVariable String franchiseName, @PathVariable String branchName,
-			@PathVariable String productName, @RequestBody UpdateNameProduct updateNameBranch) throws Exception {
+			@PathVariable String productName, @Valid @RequestBody UpdateNameProduct updateNameBranch) {
 		this.franchiseService.updateNameProduct(franchiseName, branchName, productName, updateNameBranch);
 		return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
 	}
 
 	@PostMapping("/{franchiseName}/branches")
 	public ResponseEntity<Void> addBranchToFranchises(@PathVariable String franchiseName,
-			@RequestBody BranchesCreateDto branchesCreateDto) throws Exception {
+			@Valid @RequestBody BranchesCreateDto branchesCreateDto) {
 		this.franchiseService.addBranchToFranchise(branchesCreateDto, franchiseName);
 		return ResponseEntity.status(HttpStatus.CREATED).build();
 	}
 
 	@PostMapping("/{franchiseName}/branches/{branchName}/products")
 	public ResponseEntity<Void> addProductToBranch(@PathVariable String franchiseName, @PathVariable String branchName,
-			@RequestBody ProductCreateDto productCreateDto) throws Exception {
+			@Valid @RequestBody ProductCreateDto productCreateDto) {
 		this.franchiseService.addProductToBranch(productCreateDto, franchiseName, branchName);
 		return ResponseEntity.status(HttpStatus.CREATED).build();
 	}
 
 	@DeleteMapping("/{franchiseName}/branches/{branchName}/products/{productName}")
 	public ResponseEntity<Void> deleteProductToBranch(@PathVariable String franchiseName,
-			@PathVariable String branchName, @PathVariable String productName) throws Exception {
+			@PathVariable String branchName, @PathVariable String productName) {
 		this.franchiseService.deleteProductToBranch(productName, franchiseName, branchName);
 		return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
 	}
 
 	@PatchMapping("/{franchiseName}/branches/{branchName}/products/{productName}/stock/{stock}")
 	public ResponseEntity<Void> updateProductStock(@PathVariable String franchiseName, @PathVariable String branchName,
-			@PathVariable String productName, @PathVariable Integer stock) throws Exception {
+			@PathVariable String productName, @PathVariable @PositiveOrZero Integer stock) {
 		this.franchiseService.updateProductStock(productName, franchiseName, branchName, stock);
 		return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
 	}
 
 	@GetMapping("/{franchiseName}/branches/products/top")
-	public ResponseEntity<List<TopProductResponse>> getTopStockProducts(@PathVariable String franchiseName)
-			throws Exception {
+	public ResponseEntity<List<TopProductResponse>> getTopStockProducts(@PathVariable String franchiseName) {
 		List<TopProductResponse> topProductResponse = this.franchiseService.getTopStockProducts(franchiseName);
 		return ResponseEntity.status(HttpStatus.OK).body(topProductResponse);
 	}

@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # Integration tests start MongoDB with Testcontainers (Docker is available on the runner).
+      - name: Build and test
+        run: mvn -B verify
+
+      # Testcontainers skips the integration tests when Docker is missing: make sure they ran.
+      - name: Check that the integration tests ran
+        run: |
+          REPORT=target/surefire-reports/TEST-com.example.franchise_api.FranchiseApiApplicationTests.xml
+          grep -q 'skipped="0"' "$REPORT" || { echo "::error::Integration tests were skipped"; exit 1; }

@@ -1,5 +1,7 @@
 package com.example.franchise_api.dto;
 
-public record UpdateNameBranch(String name) {
+import jakarta.validation.constraints.NotBlank;
+
+public record UpdateNameBranch(@NotBlank String name) {
 
 }

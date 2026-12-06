@@ -1,197 +1,163 @@
-# Franquicias API – Spring Boot
+# franchise-api
 
-### 1. Resumen Stack
--Java 21
--Spring Boot 4
--Maven
--MongoDB
--Docker + Docker Compose
+[![CI](https://github.com/Smejia11/franchise-api/actions/workflows/ci.yml/badge.svg)](https://github.com/Smejia11/franchise-api/actions/workflows/ci.yml)
 
-### 2. Ejecucion Local
-Clonar proyecto
+API REST para gestionar **franquicias**, sus **sucursales** y los **productos** de cada sucursal con su
+stock, y para consultar el producto con más stock de cada sucursal.
+
+Java 21 · Spring Boot 4 · Spring Data MongoDB · Bean Validation · Docker · Testcontainers
+
+## Contenido
+
+- [Ejecutar](#ejecutar)
+- [Modelo](#modelo)
+- [Endpoints](#endpoints)
+- [Errores](#errores)
+- [Diseño](#diseño)
+- [Pruebas](#pruebas)
+- [Evidencias de la prueba técnica](#evidencias-de-la-prueba-técnica)
+
+## Ejecutar
+
+### Con Docker Compose
+
+Levanta MongoDB y la API, sin configuración adicional:
 
 ```bash
 git clone https://github.com/Smejia11/franchise-api.git
-```
-Entra a la carpeta del proyecto:
-
-```bash
 cd franchise-api
-```
-Incluir archivo .env enviado por correo con la cadena de conexión a MongoDB Atlas. Como se ve en la imagen
-<img width="298" height="504" alt="image" src="https://github.com/user-attachments/assets/d8f75d70-df13-459a-9be8-0d7488c61621" />
-
----
-
-Ejecutar docker compose
-```bash
 docker compose up --build
 ```
-### 3. Endpoints (RESTful)
-**URL-BASE**
-```md
-localhost:8080/v1
-```
-###  Crear franquicia
-**POST**
-```md
- /franchises
+
+La API queda en `http://localhost:8080/v1`.
+
+### En local
+
+Requisitos: Java 21, Maven y un MongoDB en `localhost:27017`.
+
+```bash
+mvn spring-boot:run
 ```
 
-Request body
+### Otra base de datos (por ejemplo, MongoDB Atlas)
+
+Define `SPRING_DATA_MONGODB_URI`, en el entorno o en un archivo `.env`, que no se versiona:
+
+```bash
+SPRING_DATA_MONGODB_URI="mongodb+srv://usuario:clave@cluster.example.mongodb.net/franchises"
+```
+
+## Modelo
+
+Cada franquicia es un documento que contiene sus sucursales y sus productos:
+
 ```json
 {
-    "name": "Franquicia 1"
+  "name": "Franquicia 1",
+  "branches": [
+    {
+      "name": "Sucursal Norte",
+      "products": [{ "name": "Hamburguesa", "stock": 200 }]
+    }
+  ]
 }
 ```
-```curl
-curl --location 'localhost:8080/v1/franchises' \
---header 'Content-Type: application/json' \
---data '{
-    "name": "Franquicia 1"
-}'
+
+Los nombres son únicos en su nivel:
+- una franquicia por nombre, con un índice único;
+- una sucursal por nombre dentro de su franquicia;
+- un producto por nombre dentro de su sucursal.
+
+## Endpoints
+
+Base: `/v1/franchises`. Las franquicias, sucursales y productos se identifican por nombre en la URL.
+
+| Método | Ruta | Cuerpo | Respuesta |
+|---|---|---|---|
+| `POST` | `/` | `{"name": "Franquicia 1"}` | `201` |
+| `PATCH` | `/{franquicia}/update/name` | `{"name": "Nuevo"}` | `204` |
+| `POST` | `/{franquicia}/branches` | `{"name": "Sucursal Norte"}` | `201` |
+| `PATCH` | `/{franquicia}/branches/{sucursal}/update/name` | `{"name": "Nuevo"}` | `204` |
+| `POST` | `/{franquicia}/branches/{sucursal}/products` | `{"name": "Hamburguesa", "stock": 200}` | `201` |
+| `PATCH` | `/{franquicia}/branches/{sucursal}/products/{producto}/update/name` | `{"name": "Nuevo"}` | `204` |
+| `PATCH` | `/{franquicia}/branches/{sucursal}/products/{producto}/stock/{stock}` | | `204` |
+| `DELETE` | `/{franquicia}/branches/{sucursal}/products/{producto}` | | `204` |
+| `GET` | `/{franquicia}/branches/products/top` | | `200` |
+
+Ejemplo:
+
+```bash
+curl -X POST localhost:8080/v1/franchises/Franquicia%201/branches/Sucursal%20Norte/products \
+  -H 'Content-Type: application/json' -d '{"name": "Hamburguesa", "stock": 200}'
+
+curl localhost:8080/v1/franchises/Franquicia%201/branches/products/top
+# [{"branch":"Sucursal Norte","product":"Hamburguesa","stock":200}]
 ```
-###  Actualizar nombre de franquicia
-**PATCH** 
-```md
-/franchises/{franchiseName}/update/name
-```
-Request body
+
+`GET .../products/top` devuelve un elemento por sucursal con productos: el de mayor stock. Las
+sucursales sin productos no aparecen.
+
+## Errores
+
+Todas las respuestas de error tienen la misma forma:
+
 ```json
 {
-    "name": "Franquicia 2"
+  "timestamp": "2026-12-06T15:30:00Z",
+  "status": 404,
+  "error": "Not Found",
+  "message": "Branch not found with name Sucursal Oeste"
 }
 ```
-```curl
-curl --location --request PATCH 'localhost:8080/v1/franchises/Franquicia 1/update/name' \
---header 'Content-Type: application/json' \
---data '{
-    "name": "Franquicia 2"
-}'
-```
-### Agregar sucursal a franquicia
-**POST** 
-```md
-/franchises/{franchiseName}/branches
-```
-```json
-{
-  "name": "Sucursal Norte"
-}
-```
-```curl
-curl --location 'localhost:8080/v1/franchises/Franquicia 1/branches' \
---header 'Content-Type: application/json' \
---data '{
-  "name": "Sucursal Norte"
-}'
-```
-### Actualizar nombre de sucursal
-**PATCH** 
-```md
-/franchises/{franchiseName}/branches/{branchName}/update/name
-```
-```json
-{
-  "name": "Sucursal Sur"
-}
-```
-```curl
-curl --location --request PATCH 'localhost:8080/v1/franchises/Franquicia 2/branches/Sucursal buena/update/name' \
---header 'Content-Type: application/json' \
---data '{
-    "name": "Sucursal Sur"
-}'
-```
-### Agregar producto a sucursal
-**POST**
-```md
-/franchises/{franchiseName}/branches/{branchName}/products
-```
-```body
-{
-  "name": "Hamburguesa",
-  "stock": 200
-}
-```
-```curl
-curl --location 'localhost:8080/v1/franchises/Franquicia 2/branches/Sucursal Sur/products' \
---header 'Content-Type: application/json' \
---data '{
-  "name": "Hamburguesa",
-  "stock": 200
-}'
-```
-### Actualizar nombre de producto
-**PATCH** 
-```md
-/franchises/{franchiseName}/branches/{branchName}/products/{productName}/update/name
-```
-```body
-{
-    "name":"Perro caliente"
-}
-```
-```curl
-curl --location --request PATCH 'localhost:8080/v1/franchises/Franquicia 2/branches/Sucursal Sur/products/Hamburguesa/update/name' \
---header 'Content-Type: application/json' \
---data '{
-    "name":"Perro caliente"
-}'
-```
-### Eliminar producto de sucursal
-**DELETE** 
-```md
-/franchises/{franchiseName}/branches/{branchName}/products/{productName}
-```
-```curl
-curl --location --request DELETE 'localhost:8080/v1/franchises/Franquicia 2/branches/Sucursal Sur/products/Perro caliente'
-```
-### Actualizar stock de producto
-**PATCH** 
-```md
-/franchises/{franchiseName}/branches/{branchName}/products/{productName}/stock/{stock}
-```
-```curl
-curl --location --request PATCH 'localhost:8080/v1/franchises/Franquicia 2/branches/Sucursal Norte/products/Hamburguesa/stock/3'
-```
-### Producto con mayor stock por sucursal
-**GET** 
-```md
-/franchises/{franchiseName}/branches/products/top
-```
-```curl 
-curl --location 'localhost:8080/v1/franchises/Franquicia 2/branches/products/top'
-```
-## Respuestas
-- `201 Created`
-- `204 No Content`
-- `200 OK`
-- `404 Not Found`
 
+| Código | Cuándo |
+|---|---|
+| `400` | Cuerpo inválido: nombre vacío, stock ausente o negativo, JSON mal formado. También un stock negativo en la ruta |
+| `404` | No existe la franquicia, la sucursal o el producto. El mensaje dice cuál |
+| `409` | El nombre ya existe en su nivel, al crear o al renombrar |
 
-### Ejemplo de response para Producto con mayor stock por sucursal
-- `200 OK`
----
+## Diseño
 
-| Field   | Type   | Description                                      |
-|--------|--------|--------------------------------------------------|
-| branch | string | Nombre de la sucursal a la que pertenece el producto |
-| product| string | Nombre del producto con mayor stock              |
-| stock  | number | Cantidad de stock disponible del producto        |
-
-#### Example Response
-```json
-[
-  {
-    "branch": "Sucursal Norte",
-    "product": "Perros",
-    "stock": 800
-  }
-]
+```
+src/main/java/com/example/franchise_api/
+├── controller/   # rutas, @Valid, códigos de estado
+├── service/      # reglas de negocio sobre MongoTemplate
+├── dto/          # entrada y salida, con Bean Validation
+├── model/        # documentos de MongoDB
+├── mapper/       # DTO ↔ modelo
+└── exception/    # excepciones y @RestControllerAdvice
 ```
 
-## TEST – Criterios de Aceptación
+- **Escrituras atómicas.** Cada operación es un solo `updateFirst` sobre el documento de la
+  franquicia. Usa `arrayFilters` (`branches.$[branch].products.$[product]`) para llegar al
+  elemento anidado.
+- **La regla va en el filtro.** Por ejemplo, "agregar el producto solo si la sucursal existe y el
+  nombre está libre" es la condición de la misma actualización, así que no hay una ventana entre
+  comprobar y escribir.
+- **Errores precisos.** Si la actualización no coincide con nada, el servicio lee el documento
+  una vez para devolver el 404 o el 409 correcto. Se compara `matchedCount`, no `modifiedCount`:
+  poner el mismo stock otra vez es un éxito, no un error.
+- **Validación en el borde.** Bean Validation en los DTO y en el stock de la ruta, con
+  `@RestControllerAdvice` para un formato de error uniforme.
+- **Configuración.** MongoDB local por defecto; `SPRING_DATA_MONGODB_URI` la cambia sin tocar el
+  código.
+
+## Pruebas
+
+```bash
+mvn verify
+```
+
+- **`FranchiseControllerTest`** (`@WebMvcTest`): validación, códigos de estado y formato de error,
+  con el servicio simulado. No necesita base de datos.
+- **`FranchiseApiApplicationTests`** (`@SpringBootTest`): flujos completos contra un MongoDB real
+  levantado con **Testcontainers**. Necesitan Docker; sin Docker se marcan como omitidas. En CI
+  (GitHub Actions) siempre corren, y el workflow falla si se omiten.
+
+## Evidencias de la prueba técnica
+
+<details>
+<summary>Capturas de los criterios de aceptación (Postman y MongoDB)</summary>
 
 ---
 
@@ -275,6 +241,4 @@ curl --location 'localhost:8080/v1/franchises/Franquicia 2/branches/products/top
 #### MongoDB
 ![MongoDB update product name](https://github.com/user-attachments/assets/a6281cd6-614c-4f07-b1d2-79efbd001947)
 
-
-
-
+</details>

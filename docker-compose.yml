@@ -1,25 +1,30 @@
-version: "3.9"
-
 services:
   mongo:
     image: mongo:8
     container_name: mongo-db
-    restart: always
+    restart: unless-stopped
     ports:
       - "27017:27017"
     volumes:
       - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   app:
     build: .
     container_name: spring-app
-    restart: always
+    restart: unless-stopped
     ports:
       - "8080:8080"
+    environment:
+      # Set SPRING_DATA_MONGODB_URI in your shell to use another MongoDB (for example, Atlas).
+      SPRING_DATA_MONGODB_URI: ${SPRING_DATA_MONGODB_URI:-mongodb://mongo:27017/franchises}
     depends_on:
-      - mongo
-    env_file:
-      - .env
+      mongo:
+        condition: service_healthy
 
 volumes:
   mongo_data:
