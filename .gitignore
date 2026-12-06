@@ -23,3 +23,13 @@
 hs_err_pid*
 replay_pid*
 .env
+
+# Build output and IDE files
+target/
+bin/
+.classpath
+.project
+.settings/
+.idea/
+*.iml
+.vscode/

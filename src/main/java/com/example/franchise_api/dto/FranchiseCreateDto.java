@@ -1,6 +1,9 @@
 package com.example.franchise_api.dto;
 
+import jakarta.validation.constraints.NotBlank;
+
 public class FranchiseCreateDto {
+	@NotBlank
 	private String name;
 
 	public FranchiseCreateDto(String name) {

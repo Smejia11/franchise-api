@@ -1,7 +1,14 @@
 package com.example.franchise_api.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+
 public class ProductCreateDto {
+	@NotBlank
 	private String name;
+	@NotNull
+	@PositiveOrZero
 	private Integer stock;
 	/**
 	 * @return the stock
